@@ -6,7 +6,10 @@
             "Hello",
             "Hey",
             "How are you",
-            "What's up"
+            "What's up",
+            "Good morning",
+            "Good afternoon",
+            "Good evening"
         ],
         "responses": [
             "Hi there",
@@ -22,7 +25,10 @@
             "Bye",
             "See you later",
             "Goodbye",
-            "Take care"
+            "Take care",
+            "Good byee",
+            "Good bye",
+            "See you"
         ],
         "responses": [
             "Goodbye",
