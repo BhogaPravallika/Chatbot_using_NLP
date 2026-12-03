@@ -1,114 +1,184 @@
+
 import os
 import json
-import datetime
 import csv
-import nltk
-import ssl
-import streamlit as st
+import datetime
 import random
+import streamlit as st
+
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
-ssl._create_default_https_context = ssl._create_unverified_context
-nltk.data.path.append(os.path.abspath("nltk_data"))
-nltk.download("punkt")
 
-file_path = os.path.abspath("intents.json")
-with open(file_path, "r") as file:
+# Get the project directory
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Load intents dataset
+file_path = os.path.join(BASE_DIR, "intents.json")
+
+with open(file_path, "r", encoding="utf-8") as file:
     intents = json.load(file)
 
-vectorizer = TfidfVectorizer()
-clf= LogisticRegression(random_state=0, max_iter=10000)
 
+# Prepare training data
 tags = []
 patterns = []
+
 for intent in intents:
     for pattern in intent["patterns"]:
         tags.append(intent["tag"])
         patterns.append(pattern)
 
+
+# Train the chatbot model
+vectorizer = TfidfVectorizer()
+clf = LogisticRegression(random_state=0, max_iter=10000)
+
 X = vectorizer.fit_transform(patterns)
 y = tags
+
 clf.fit(X, y)
 
+
+# CSV conversation history
+CSV_FILE = os.path.join(BASE_DIR, "chat_log.csv")
+
+
+def create_csv():
+    if not os.path.exists(CSV_FILE):
+        with open(CSV_FILE, "w", newline="", encoding="utf-8") as csvfile:
+            csv_writer = csv.writer(csvfile)
+            csv_writer.writerow(
+                ["User Input", "Chatbot Response", "Timestamp"]
+            )
+
+
+# Chatbot response function
 def chatbot(input_text):
-    input_text = vectorizer.transform([input_text])
-    tag = clf.predict(input_text) [0]
+    input_vector = vectorizer.transform([input_text])
+    predicted_tag = clf.predict(input_vector)[0]
+
+    responses = []
+
     for intent in intents:
-        for intent['tag'] == tag:
-            response = random.choice(intent['responses'])
-            return response
+        if intent["tag"] == predicted_tag:
+            responses.extend(intent["responses"])
 
-counter = 0
+    if responses:
+        return random.choice(responses)
 
+    return "Sorry, I couldn't understand that. Please try asking something else."
+
+
+# Main Streamlit application
 def main():
-    global counter
-    st.title("Intents of chatbot using NLP")
 
-    menu = ['Home', 'Conversation History', 'About']
+    st.title("Intents of Chatbot Using NLP")
+
+    create_csv()
+
+    menu = ["Home", "Conversation History", "About"]
     choice = st.sidebar.selectbox("Menu", menu)
 
-    if choice == 'Home':
-        st.write("Welcome to the Chatbot. Please ask your queries and press enter after that!")
+    if choice == "Home":
 
-        if not os.path.exists('chat_log.csv'):
-            with open('chat_log.csv', 'w', newline='',encoidng='utf-8') as csvfile:
-                csv_writer = csv.writer(csvfile)
-                csv_writer.writerow(['User Input', 'Chatbot Response', 'Timestamp'])
+        st.write(
+            "Welcome to the Chatbot. Please ask your queries and press enter!"
+        )
 
-        counter += 1
-        user_input = st.text_input("You:", key=f"user_input_{counter}")
+        user_input = st.text_input("You:")
 
         if user_input:
-            user_input_str = str(user_input)
+
             response = chatbot(user_input)
-            st.text_area("Chatbot:", value=response, height=120, max_chars=None, key=f"Chatbot_response_{counter}")
-            Timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-            with open('chat_log.csv', 'a', newline='', encoding='utf-8') as csvfile:
-                csv_writer = csv_writer(csvfile)
-                csv_writer.writerow([user_input_str, response, Timestamp])
+            st.text_area(
+                "Chatbot:",
+                value=response,
+                height=120
+            )
 
-            if response.lower() in ['goodbye', 'bye' 'take care']:
-                st.write("Thank you for chatting with me,have a spiffing day!")
-                st.stop()
-    elif choice == 'Conversation History':
+            timestamp = datetime.datetime.now().strftime(
+                "%Y-%m-%d %H:%M:%S"
+            )
+
+            with open(
+                CSV_FILE, "a", newline="", encoding="utf-8"
+            ) as csvfile:
+
+                csv_writer = csv.writer(csvfile)
+
+                csv_writer.writerow(
+                    [user_input, response, timestamp]
+                )
+
+            if response.lower() in ["goodbye", "bye", "take care"]:
+                st.write(
+                    "Thank you for chatting with me. Have a great day!"
+                )
+
+    elif choice == "Conversation History":
+
         st.header("Conversation History")
-        with open('chat_log.csv', 'r', encoding='utf-8') as csvfile:
+
+        with open(CSV_FILE, "r", encoding="utf-8") as csvfile:
+
             csv_reader = csv.reader(csvfile)
-            next(csv_reader)
+            next(csv_reader, None)
+
             for row in csv_reader:
-                st.text(f"User: {row[0]}")
-                st.text(f"Chatbot: {row[1]}")
-                st.text(f"Timestamp: {row[2]}")
-                st.markdown('---')
-    elif choice = 'About':
-        st.write("The goal of this project is to showcase that we create a chatbot using python with NLP. The chatbot used Logistic Regression for the model, we used streamlit for the front end. ")
+
+                if len(row) >= 3:
+                    st.text(f"User: {row[0]}")
+                    st.text(f"Chatbot: {row[1]}")
+                    st.text(f"Timestamp: {row[2]}")
+                    st.markdown("---")
+
+    elif choice == "About":
+
+        st.write(
+            "The goal of this project is to showcase a chatbot "
+            "built using Python and Natural Language Processing."
+        )
 
         st.subheader("Project Overview")
-        
+
         st.write("""
         The project is divided into two parts:
-        1. NLP techniques and Logistic Regression algorithm is used to train the chatbot on labeled intents and entities.
-        2. For building the Chatbot interface, Streamlit web framework is used to build a web-based chatbot interface. The interface allows users to input text and receive responses from the chatbot.
+
+        1. NLP techniques and Logistic Regression are used to train
+           the chatbot on labeled intents and patterns.
+
+        2. Streamlit is used to build a web-based chatbot interface
+           that allows users to input text and receive responses.
         """)
 
-        st.subheader("Dataset:")
+        st.subheader("Dataset")
 
         st.write("""
-        The dataset used in this project is a collection of labelled intents and entities. The data is stored in a list.
-        - Intents: The intent of the user input (e.g. "greeting", "budget", "about")
-        - Entities: The entities extracted from user input (e.g. "Hi", "How do I create a budget?", "What is your purpose?")
-        - Text: The user input text.
+        The dataset contains labeled intents and patterns.
+
+        - Intents: Categories of user queries.
+        - Patterns: Example sentences used to train the chatbot.
+        - Responses: Replies associated with each intent.
         """)
 
-        st.subheader("Streamlit Chatbot Interface:")
+        st.subheader("Streamlit Chatbot Interface")
 
-        st.write("The chatbot interface is built using Streamlit. The interface includes a text input box for users to input their text and a chat window to display the chatbot's responses. The interface uses the trained model to generate responses to user input.")
+        st.write(
+            "The interface allows users to enter text and receive "
+            "responses generated by the trained NLP model."
+        )
 
-        st.subheader("Conclusion:")
+        st.subheader("Conclusion")
 
-        st.write("In this project, a chatbot is built that can understand and respond to user input based on intents. The chatbot was trained using NLP and Logistic Regression, and the interface was built using Streamlit. This project can be extended by adding more data, using more sophisticated NLP techniques, deep learning algorithms.")
+        st.write(
+            "This project demonstrates a chatbot using NLP and "
+            "Logistic Regression with a Streamlit web interface. "
+            "It can be extended by adding more training data and "
+            "advanced NLP techniques."
+        )
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     main()
